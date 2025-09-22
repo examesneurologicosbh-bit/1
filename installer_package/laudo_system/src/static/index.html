@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Laudos Médicos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 20px auto;
+            max-width: 1200px;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 2.5rem;
+            font-weight: 300;
+        }
+
+        .nav-tabs {
+            background: #f8f9fa;
+            border-bottom: none;
+            padding: 0 30px;
+        }
+
+        .nav-tabs .nav-link {
+            border: none;
+            color: var(--primary-color);
+            font-weight: 500;
+            padding: 15px 25px;
+            margin-right: 10px;
+            border-radius: 10px 10px 0 0;
+            transition: all 0.3s ease;
+        }
+
+        .nav-tabs .nav-link:hover {
+            background: rgba(52, 152, 219, 0.1);
+            color: var(--secondary-color);
+        }
+
+        .nav-tabs .nav-link.active {
+            background: white;
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--secondary-color);
+        }
+
+        .tab-content {
+            padding: 30px;
+        }
+
+        .form-control, .form-select {
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 12px 15px;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+        }
+
+        .btn {
+            border-radius: 10px;
+            padding: 12px 25px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--secondary-color) 0%, #2980b9 100%);
+            border: none;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color) 0%, #229954 100%);
+            border: none;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning-color) 0%, #d68910 100%);
+            border: none;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color) 0%, #c0392b 100%);
+            border: none;
+        }
+
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .table {
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .table thead th {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            font-weight: 500;
+        }
+
+        .alert {
+            border: none;
+            border-radius: 10px;
+            padding: 15px 20px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner-border {
+            color: var(--secondary-color);
+        }
+
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .status-success {
+            background: rgba(39, 174, 96, 0.1);
+            color: var(--success-color);
+        }
+
+        .status-warning {
+            background: rgba(243, 156, 18, 0.1);
+            color: var(--warning-color);
+        }
+
+        .status-error {
+            background: rgba(231, 76, 60, 0.1);
+            color: var(--danger-color);
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .tab-content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="main-container">
+            <div class="header">
+                <h1><i class="fas fa-file-medical"></i> Sistema de Laudos Médicos</h1>
+                <p class="mb-0">Geração e controle de laudos com integração Google Sheets</p>
+            </div>
+
+            <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="novo-laudo-tab" data-bs-toggle="tab" data-bs-target="#novo-laudo" type="button" role="tab">
+                        <i class="fas fa-plus-circle"></i> Novo Laudo
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="laudos-tab" data-bs-toggle="tab" data-bs-target="#laudos" type="button" role="tab">
+                        <i class="fas fa-list"></i> Laudos
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="sheets-tab" data-bs-toggle="tab" data-bs-target="#sheets" type="button" role="tab">
+                        <i class="fas fa-table"></i> Google Sheets
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="config-tab" data-bs-toggle="tab" data-bs-target="#config" type="button" role="tab">
+                        <i class="fas fa-cog"></i> Configurações
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="mainTabContent">
+                <!-- Novo Laudo -->
+                <div class="tab-pane fade show active" id="novo-laudo" role="tabpanel">
+                    <div class="row">
+                        <div class="col-lg-8 mx-auto">
+                            <div class="card">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0"><i class="fas fa-file-medical"></i> Criar Novo Laudo</h5>
+                                </div>
+                                <div class="card-body">
+                                    <form id="laudoForm">
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="mb-3">
+                                                    <label for="nome_paciente" class="form-label">Nome do Paciente</label>
+                                                    <input type="text" class="form-control" id="nome_paciente" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="numero_controle" class="form-label">N° Controle</label>
+                                                    <input type="text" class="form-control" id="numero_controle" required>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="data_nascimento" class="form-label">Data de Nascimento</label>
+                                                    <input type="date" class="form-control" id="data_nascimento" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="sexo" class="form-label">Sexo</label>
+                                                    <select class="form-select" id="sexo" required>
+                                                        <option value="">Selecione...</option>
+                                                        <option value="MASCULINO">Masculino</option>
+                                                        <option value="FEMININO">Feminino</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="data_exame" class="form-label">Data do Exame</label>
+                                                    <input type="date" class="form-control" id="data_exame" required>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="rg" class="form-label">RG</label>
+                                                    <input type="text" class="form-control" id="rg">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="cpf" class="form-label">CPF</label>
+                                                    <input type="text" class="form-control" id="cpf">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="convenio" class="form-label">Convênio</label>
+                                                    <input type="text" class="form-control" id="convenio">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="tipo_exame" class="form-label">Tipo de Exame</label>
+                                                    <select class="form-select" id="tipo_exame" required>
+                                                        <option value="">Selecione...</option>
+                                                        <option value="EEG MAPEAMENTO - EM VIGÍLIA">EEG MAPEAMENTO - EM VIGÍLIA</option>
+                                                        <option value="EEG Mapeamento">EEG Mapeamento</option>
+                                                        <option value="EEG Sono Vigília">EEG Sono Vigília</option>
+                                                        <option value="EEG Rotina">EEG Rotina</option>
+                                                        <option value="EEG com Mapeamento">EEG com Mapeamento</option>
+                                                        <option value="EEG Infantil">EEG Infantil</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="indicacao" class="form-label">Indicação</label>
+                                            <input type="text" class="form-control" id="indicacao" required>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="medico_nome" class="form-label">Nome do Médico</label>
+                                                    <input type="text" class="form-control" id="medico_nome" value="DR. CARLOS DE OLIVEIRA MELO" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="medico_crm" class="form-label">CRM</label>
+                                                    <input type="text" class="form-control" id="medico_crm" value="PE 9471" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="mb-3">
+                                                    <label for="medico_rqe" class="form-label">RQE</label>
+                                                    <input type="text" class="form-control" id="medico_rqe" value="436">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="medico_especialidade" class="form-label">Especialidade</label>
+                                            <input type="text" class="form-control" id="medico_especialidade" value="Neurologista" required>
+                                        </div>
+
+                                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                            <button type="button" class="btn btn-secondary me-md-2" onclick="limparFormulario()">
+                                                <i class="fas fa-eraser"></i> Limpar
+                                            </button>
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="fas fa-save"></i> Criar Laudo
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista de Laudos -->
+                <div class="tab-pane fade" id="laudos" role="tabpanel">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h4><i class="fas fa-list"></i> Laudos Cadastrados</h4>
+                        <button class="btn btn-primary" onclick="carregarLaudos()">
+                            <i class="fas fa-sync-alt"></i> Atualizar
+                        </button>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Código</th>
+                                            <th>Paciente</th>
+                                            <th>Tipo de Exame</th>
+                                            <th>Data do Exame</th>
+                                            <th>Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="laudosTableBody">
+                                        <!-- Dados serão carregados via JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Google Sheets -->
+                <div class="tab-pane fade" id="sheets" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header bg-success text-white">
+                                    <h5 class="mb-0"><i class="fas fa-table"></i> Status da Conexão</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div id="connectionStatus" class="text-center">
+                                        <div class="loading">
+                                            <div class="spinner-border" role="status"></div>
+                                            <p class="mt-2">Verificando conexão...</p>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-primary w-100" onclick="testarConexao()">
+                                        <i class="fas fa-plug"></i> Testar Conexão
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header bg-info text-white">
+                                    <h5 class="mb-0"><i class="fas fa-sync-alt"></i> Sincronização</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p>Sincronize laudos com o Google Sheets automaticamente.</p>
+                                    <button class="btn btn-success w-100" onclick="sincronizarTodos()">
+                                        <i class="fas fa-cloud-upload-alt"></i> Sincronizar Todos
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mt-4">
+                        <div class="card-header bg-warning text-white">
+                            <h5 class="mb-0"><i class="fas fa-table"></i> Registros do Google Sheets</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="monthSelect" class="form-label">Selecionar Mês</label>
+                                <select class="form-select" id="monthSelect" onchange="carregarRegistrosSheets()">
+                                    <option value="">Mês atual</option>
+                                    <option value="08/25">08/25</option>
+                                    <option value="07/25">07/25</option>
+                                    <option value="06/25">06/25</option>
+                                </select>
+                            </div>
+                            <div id="sheetsRecords">
+                                <!-- Registros serão carregados via JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Configurações -->
+                <div class="tab-pane fade" id="config" role="tabpanel">
+                    <div class="row">
+                        <div class="col-lg-8 mx-auto">
+                            <div class="card">
+                                <div class="card-header bg-warning text-white">
+                                    <h5 class="mb-0"><i class="fas fa-cog"></i> Configurações do Google Sheets</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="alert alert-info">
+                                        <h6><i class="fas fa-info-circle"></i> Como configurar:</h6>
+                                        <ol>
+                                            <li>Acesse o <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a></li>
+                                            <li>Crie um novo projeto ou selecione um existente</li>
+                                            <li>Ative a API do Google Sheets</li>
+                                            <li>Crie uma conta de serviço</li>
+                                            <li>Baixe o arquivo JSON das credenciais</li>
+                                            <li>Cole o conteúdo do arquivo JSON abaixo</li>
+                                        </ol>
+                                    </div>
+
+                                    <form id="configForm">
+                                        <div class="mb-3">
+                                            <label for="credentials" class="form-label">Credenciais JSON</label>
+                                            <textarea class="form-control" id="credentials" rows="10" placeholder='{"type": "service_account", ...}'></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-warning">
+                                            <i class="fas fa-save"></i> Salvar Configurações
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modais -->
+    <div class="modal fade" id="alertModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="alertModalTitle">Aviso</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="alertModalBody">
+                    <!-- Conteúdo do modal -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

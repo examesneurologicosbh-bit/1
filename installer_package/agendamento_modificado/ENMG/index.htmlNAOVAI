@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agendamento de Eletroneuromiografia (ENMG)</title>
+    <meta name="description" content="Agende seu exame de Eletroneuromiografia (ENMG) com opções para superiores, inferiores, 4 membros, face ou outro. Atendimento especializado.">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 400px;
+            margin: 20px auto;
+            padding: 15px;
+            background-color: #f9f9fb;
+            color: #333;
+        }
+        h1 {
+            font-size: 1.8em;
+            text-align: center;
+            color: #0056b3;
+            margin-bottom: 20px;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 1.1em;
+            display: block;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 1em;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            transition: border-color .3s, box-shadow .3s;
+        }
+        input:focus, select:focus {
+            border-color: #0056b3;
+            box-shadow: 0 0 5px rgba(0, 86, 179, 0.3);
+            outline: none;
+        }
+        .horario-container {
+            margin-bottom: 15px;
+        }
+        .horario-container select {
+            padding: 12px;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            background-color: #0056b3;
+            color: #fff;
+            cursor: pointer;
+            transition: background-color .3s;
+        }
+        button:hover {
+            background-color: #004494;
+        }
+        .day-group {
+            margin-bottom: 10px;
+            padding: 8px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .day-group h3 {
+            margin: 0 0 8px;
+            font-size: 1.1em;
+            color: #0056b3;
+        }
+        .date-picker {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        input[type="date"] {
+            flex: 1;
+            padding: 12px;
+            font-size: 1em;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        @media (max-width: 400px) {
+            body { padding: 10px; }
+            h1 { font-size: 1.5em; }
+            input, select, button { padding: 10px; font-size: .95em; }
+            .day-group { padding: 6px; }
+            .date-picker { flex-direction: column; gap: 5px; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Agendamento de Eletroneuromiografia (ENMG)</h1>
+
+    <form id="agendamentoForm">
+        <label for="nomePaciente">Nome do Paciente:</label>
+        <input type="text" id="nomePaciente" name="nomePaciente" placeholder="Digite o nome completo" required>
+
+        <label for="anoNascimento">Ano de Nascimento:</label>
+        <input type="number" id="anoNascimento" name="anoNascimento" placeholder="Ex: 1980" min="1900" max="2025">
+
+        <label for="tipoEspecifico">Eletroneuromiografia:</label>
+        <select id="tipoEspecifico" name="tipoEspecifico">
+            <option value="">Selecione o tipo de ENMG</option>
+            <option value="ENMG Superiores - R$490,00">ENMG Superiores - R$490,00</option>
+            <option value="ENMG Inferiores - R$490,00">ENMG Inferiores - R$490,00</option>
+            <option value="ENMG 4 Membros - R$850,00">ENMG 4 Membros - R$850,00</option>
+            <option value="ENMG Face - R$490,00">ENMG Face - R$490,00</option>
+            <option value="OUTRO">OUTRO</option>
+        </select>
+
+        <label>Escolha o Dia e Horário:</label>
+        <div id="diasContainer"></div>
+        <div class="date-picker">
+            <input type="date" id="customDate" name="customDate" min="2025-06-11">
+        </div>
+        <div class="horario-container" id="customHorarioContainer" style="display: none;">
+            <select id="customHorario" name="customHorario">
+                <option value="">Selecione o horário</option>
+            </select>
+        </div>
+
+        <button type="button" onclick="agendarExame()">Agendar Exame</button>
+    </form>
+
+    <script>
+        const fixedHours = {
+            'Monday': ['08:20', '09:30', '10:30', '11:30', '14:00', '15:00'],
+            'Tuesday': ['08:20', '09:30', '10:30', '11:30', '14:30', '15:30'],
+            'Thursday': ['09:00', '10:00', '11:00', '14:00'],
+            'Saturday': ['09:00', '10:00', '11:00', '14:00']
+        };
+
+        const dayNamesPT = {
+            'Monday': 'Segunda',
+            'Tuesday': 'Terça',
+            'Thursday': 'Quinta',
+            'Saturday': 'Sábado'
+        };
+
+        async function getBookedSlots() {
+            try {
+                const response = await fetch('agendar/ENMG/read_horarios_enmg.php');
+                if (!response.ok) {
+                    console.error(`Erro ao carregar horários: ${response.status} ${response.statusText}`);
+                    return [];
+                }
+                return await response.json();
+            } catch (error) {
+                console.error('Erro ao buscar horários:', error.message);
+                return [];
+            }
+        }
+
+        async function saveBookedSlot(slot) {
+            try {
+                const response = await fetch('agendar/ENMG/save_horario_enmg.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `slot=${encodeURIComponent(slot)}`
+                });
+                if (!response.ok) throw new Error('Erro ao salvar horário');
+                return await response.text();
+            } catch (error) {
+                console.error('Erro:', error);
+                return 'Erro';
+            }
+        }
+
+        function isSlotBooked(date, time, bookedSlots) {
+            return bookedSlots.includes(`${date} ${time}`);
+        }
+
+        function isPastTime(date, time) {
+            const today = new Date('2025-06-10T23:09:00-03:00');
+            const [day, month, year] = date.split('/');
+            const [hour, minute] = time.split(':').map(Number);
+            const slotDate = new Date(`${year}-${month}-${day}T${time}:00-03:00`);
+            const isSameDay = slotDate.toDateString() === today.toDateString();
+            return isSameDay ? slotDate <= today : slotDate < today;
+        }
+
+        async function getAvailableDays() {
+            const today = new Date('2025-06-10T23:09:00-03:00');
+            const dates = [];
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const bookedSlots = await getBookedSlots();
+
+            for (let i = 0; i < 7; i++) {
+                const currentDate = new Date(today);
+                currentDate.setDate(today.getDate() + i);
+                const dayName = dayNames[currentDate.getDay()];
+                const formattedDate = currentDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+                if (fixedHours[dayName]) {
+                    const hasAvailableSlots = fixedHours[dayName].some(time => !isSlotBooked(formattedDate, time, bookedSlots) && !isPastTime(formattedDate, time));
+                    if (hasAvailableSlots && currentDate >= today) {
+                        dates.push({ date: formattedDate, day: dayName });
+                    }
+                }
+            }
+            return dates;
+        }
+
+        async function populateDiasContainer() {
+            const diasContainer = document.getElementById('diasContainer');
+            diasContainer.innerHTML = '';
+            const availableDays = await getAvailableDays();
+            const bookedSlots = await getBookedSlots();
+
+            if (availableDays.length === 0) {
+                diasContainer.innerHTML = '<p>Nenhum dia disponível. Use o calendário abaixo ou combine via WhatsApp.</p>';
+                return;
+            }
+
+            availableDays.forEach((day, index) => {
+                const dayGroup = document.createElement('div');
+                dayGroup.className = 'day-group';
+                const dayHeader = document.createElement('h3');
+                dayHeader.textContent = `${dayNamesPT[day.day]} ${day.date.split('/').slice(0, 2).join('/')}`;
+                dayGroup.appendChild(dayHeader);
+
+                const select = document.createElement('select');
+                select.name = `horario_${day.date}`;
+                select.innerHTML = '<option value="">Selecione o horário</option>';
+
+                fixedHours[day.day].forEach(time => {
+                    if (!isSlotBooked(day.date, time, bookedSlots) && !isPastTime(day.date, time)) {
+                        const option = document.createElement('option');
+                        option.value = `${day.date} ${time}`;
+                        option.textContent = `às ${time.replace(':00', 'h').replace(':30', 'h30')}`;
+                        select.appendChild(option);
+                    }
+                });
+
+                dayGroup.appendChild(select);
+                diasContainer.appendChild(dayGroup);
+
+                if (index === 0 && select.options.length > 1) {
+                    select.selectedIndex = 1;
+                }
+            });
+        }
+
+        async function populateCustomHorario(date) {
+            const customHorarioContainer = document.getElementById('customHorarioContainer');
+            const customHorarioSelect = document.getElementById('customHorario');
+            customHorarioSelect.innerHTML = '<option value="">Selecione o horário</option>';
+
+            if (!date) {
+                customHorarioContainer.style.display = 'none';
+                return;
+            }
+
+            const selectedDate = new Date(date + 'T00:00:00-03:00');
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const dayName = dayNames[selectedDate.getDay()];
+            const formattedDate = selectedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const bookedSlots = await getBookedSlots();
+
+            if (fixedHours[dayName]) {
+                fixedHours[dayName].forEach(time => {
+                    if (!isSlotBooked(formattedDate, time, bookedSlots) && !isPastTime(formattedDate, time)) {
+                        const option = document.createElement('option');
+                        option.value = `${formattedDate} ${time}`;
+                        option.textContent = `às ${time.replace(':00', 'h').replace(':30', 'h30')}`;
+                        customHorarioSelect.appendChild(option);
+                    }
+                });
+                customHorarioContainer.style.display = customHorarioSelect.options.length > 1 ? 'block' : 'none';
+                if (customHorarioSelect.options.length > 1) {
+                    customHorarioSelect.selectedIndex = 1;
+                }
+            } else {
+                customHorarioContainer.style.display = 'none';
+            }
+        }
+
+        async function agendarExame() {
+            const nomePaciente = document.getElementById("nomePaciente").value;
+            const anoNascimento = document.getElementById("anoNascimento").value;
+            const tipoEspecifico = document.getElementById("tipoEspecifico").value;
+            const selects = document.querySelectorAll('#diasContainer select');
+            const customHorario = document.getElementById("customHorario").value;
+            let selectedSlot = '';
+
+            selects.forEach(select => {
+                if (select.value) {
+                    selectedSlot = select.value;
+                }
+            });
+
+            if (customHorario) {
+                selectedSlot = customHorario;
+            }
+
+            if (!nomePaciente) {
+                alert("Por favor, preencha o nome do paciente.");
+                return;
+            }
+
+            let mensagem = `*Agendamento ENMG*%0A%0A*Nome do Paciente:* ${nomePaciente}`;
+            if (anoNascimento) {
+                mensagem += `%0A*Ano de Nascimento:* ${anoNascimento}`;
+            }
+            if (tipoEspecifico) {
+                mensagem += `%0A*Eletroneuromiografia:* ${tipoEspecifico}`;
+            }
+
+            let formattedSlot = "Não especificado";
+            if (selectedSlot) {
+                const [date, time] = selectedSlot.split(' ');
+                const selectedDate = new Date(`${date.split('/')[2]}-${date.split('/')[1]}-${date.split('/')[0]}T00:00:00-03:00`);
+                const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                const dayName = dayNames[selectedDate.getDay()];
+                formattedSlot = `${dayNamesPT[dayName] || 'Dia'} ${date.split('/').slice(0, 2).join('/')} às ${time.replace(':00', 'h').replace(':30', 'h30')}`;
+                const result = await saveBookedSlot(selectedSlot);
+                if (result === 'Erro') {
+                    alert('Erro ao salvar o horário. Você pode continuar e combinar o horário via WhatsApp.');
+                    mensagem += `%0A*Dia/Horário:* ${formattedSlot} (A confirmar via WhatsApp devido a erro no sistema)`;
+                    const linkWhatsApp = `https://wa.me/553130581685?text=${encodeURIComponent(mensagem)}`;
+                    window.open(linkWhatsApp, "_blank");
+                    return;
+                }
+                mensagem += `%0A*Dia/Horário:* ${formattedSlot}`;
+            } else {
+                mensagem += `%0A*Dia/Horário:* ${formattedSlot} (A combinar via WhatsApp)`;
+            }
+
+            const linkWhatsApp = `https://wa.me/553130581685?text=${encodeURIComponent(mensagem)}`;
+            window.open(linkWhatsApp, "_blank");
+
+            if (selectedSlot) {
+                await populateDiasContainer();
+                document.getElementById('customDate').value = '';
+                populateCustomHorario('');
+            }
+        }
+
+        window.onload = function() {
+            populateDiasContainer();
+            document.getElementById('customDate').addEventListener('change', (e) => {
+                populateCustomHorario(e.target.value);
+            });
+        };
+    </script>
+</body>
+</html>

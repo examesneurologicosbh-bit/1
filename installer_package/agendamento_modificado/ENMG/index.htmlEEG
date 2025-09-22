@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agendamento de Eletroencefalograma (EEG)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 400px;
+            margin: 20px auto;
+            padding: 15px;
+            background-color: #f9f9fb;
+            color: #333;
+        }
+
+        h1 {
+            font-size: 1.8em;
+            text-align: center;
+            color: #0056b3;
+            margin-bottom: 20px;
+        }
+
+        label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 1.1em;
+            display: block;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 1em;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        input:focus, select:focus {
+            border-color: #0056b3;
+            box-shadow: 0 0 5px rgba(0, 86, 179, 0.3);
+            outline: none;
+        }
+
+        .horario-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .horario-container select {
+            flex: 1;
+            padding: 12px;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        .horario-container select:focus {
+            border-color: #0056b3;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            background-color: #0056b3;
+            color: #fff;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #004494;
+        }
+
+        @media (max-width: 400px) {
+            body {
+                padding: 10px;
+            }
+            
+            h1 {
+                font-size: 1.5em;
+            }
+
+            input, select, button {
+                padding: 10px;
+                font-size: 0.9em;
+            }
+
+            .horario-container {
+                flex-direction: column;
+                gap: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Agendamento de Eletroencefalograma (EEG)</h1>
+
+    <form id="agendamentoForm">
+        <label for="nomePaciente">Nome do Paciente:</label>
+        <input type="text" id="nomePaciente" name="nomePaciente" placeholder="Digite o nome completo" required>
+
+        <label for="anoNascimento">Ano de Nascimento:</label>
+        <input type="number" id="anoNascimento" name="anoNascimento" placeholder="Ex: 1980" min="1900" max="2025" required>
+
+        <label for="tipoEEG">Tipo de Eletroencefalograma:</label>
+        <select id="tipoEEG" name="tipoEEG" required>
+            <option value="">Selecione o tipo</option>
+            <option value="EEG Mapeamento - R$240,00">EEG Mapeamento - R$240,00</option>
+            <option value="EEG Rotina - R$120,00">EEG Rotina - R$120,00</option>
+            <option value="EEG Sono Vigília - R$220,00">EEG Sono Vigília - R$220,00</option>
+            <option value="EEG Concurso - R$200,00">EEG Concurso - R$200,00</option>
+            <option value="EEG Infantil - R$250,00">EEG Infantil - R$250,00</option>
+            <option value="OUTRO">OUTRO</option>
+        </select>
+
+        <label>Escolha o Dia e Horário:</label>
+        <div class="date-picker">
+            <input type="date" id="customDate" name="customDate" min="2025-06-11" required>
+        </div>
+        <div class="horario-container" id="customHorarioContainer">
+            <select id="customHorario" name="customHorario" required>
+                <option value="">Selecione o horário</option>
+            </select>
+        </div>
+
+        <button type="button" onclick="agendarExame()">Agendar Exame</button>
+    </form>
+
+    <script>
+        const fixedHours = {
+            'Monday': ['08:00', '09:00', '13:00', '14:00', '15:00', '16:00'],
+            'Tuesday': ['08:00', '09:00', '13:00', '14:00', '15:00', '16:00'],
+            'Wednesday': ['08:00', '09:00', '13:00', '14:00', '15:00', '16:00'],
+            'Thursday': ['08:00', '09:00', '13:00', '14:00', '15:00', '16:00'],
+            'Friday': ['08:00', '09:00', '13:00', '14:00', '15:00', '16:00']
+        };
+
+        const dayNamesPT = {
+            'Monday': 'Segunda',
+            'Tuesday': 'Terça',
+            'Wednesday': 'Quarta',
+            'Thursday': 'Quinta',
+            'Friday': 'Sexta'
+        };
+
+        function getValidDates() {
+            const today = new Date();
+            const dates = [];
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+            // Include days for the next two weeks (14 days)
+            for (let i = 0; i < 14; i++) {
+                const currentDate = new Date(today);
+                currentDate.setDate(today.getDate() + i);
+                const dayName = dayNames[currentDate.getDay()];
+                // Only include Monday to Friday
+                if (fixedHours[dayName]) {
+                    const formattedDate = currentDate.toISOString().split('T')[0]; // YYYY-MM-DD
+                    dates.push({ date: formattedDate, day: dayName });
+                }
+            }
+            return dates;
+        }
+
+        async function getBookedSlots() {
+            try {
+                const response = await fetch('read_horarios.php');
+                if (!response.ok) throw new Error('Erro ao carregar horários');
+                return await response.json();
+            } catch (error) {
+                console.error('Erro:', error);
+                return [];
+            }
+        }
+
+        async function saveBookedSlot(slot) {
+            try {
+                const response = await fetch('save_horario.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `slot=${encodeURIComponent(slot)}`
+                });
+                if (!response.ok) throw new Error('Erro ao salvar horário');
+                return await response.text();
+            } catch (error) {
+                console.error('Erro:', error);
+                return 'Erro';
+            }
+        }
+
+        function isSlotBooked(date, time, bookedSlots) {
+            return bookedSlots.includes(`${date} ${time}`);
+        }
+
+        async function populateHorarioSelect() {
+            const customDateInput = document.getElementById('customDate');
+            const horarioSelect = document.getElementById('customHorario');
+            const customHorarioContainer = document.getElementById('customHorarioContainer');
+            horarioSelect.innerHTML = '<option value="">Selecione o horário</option>';
+
+            const selectedDate = customDateInput.value;
+            if (!selectedDate) {
+                customHorarioContainer.style.display = 'none';
+                return;
+            }
+
+            const dateObj = new Date(selectedDate);
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const selectedDay = dayNames[dateObj.getDay()];
+            const bookedSlots = await getBookedSlots();
+
+            if (fixedHours[selectedDay]) {
+                customHorarioContainer.style.display = 'block';
+                fixedHours[selectedDay].forEach(time => {
+                    if (!isSlotBooked(selectedDate, time, bookedSlots)) {
+                        const option = document.createElement('option');
+                        option.value = time;
+                        option.textContent = `às ${time.replace(':00', 'h')}`;
+                        horarioSelect.appendChild(option);
+                    }
+                });
+            } else {
+                customHorarioContainer.style.display = 'none';
+                horarioSelect.innerHTML = '<option value="">Nenhum horário disponível</option>';
+            }
+        }
+
+        function setMinDate() {
+            const today = new Date();
+            today.setDate(today.getDate() + 1); // Minimum date is tomorrow
+            let minDate = today;
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            // Ensure minDate is a weekday
+            while (!fixedHours[dayNames[minDate.getDay()]]) {
+                minDate.setDate(minDate.getDate() + 1);
+            }
+            document.getElementById('customDate').setAttribute('min', minDate.toISOString().split('T')[0]);
+        }
+
+        function restrictWeekends() {
+            const customDateInput = document.getElementById('customDate');
+            customDateInput.addEventListener('input', function() {
+                const selectedDate = new Date(this.value);
+                const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                const dayName = dayNames[selectedDate.getDay()];
+                if (!fixedHours[dayName]) {
+                    alert('Por favor, selecione um dia útil (segunda a sexta).');
+                    this.value = '';
+                    populateHorarioSelect();
+                } else {
+                    populateHorarioSelect();
+                }
+            });
+        }
+
+        async function agendarExame() {
+            const nomePaciente = document.getElementById("nomePaciente").value;
+            const anoNascimento = document.getElementById("anoNascimento").value;
+            const tipoEEG = document.getElementById("tipoEEG").value;
+            const customDate = document.getElementById("customDate").value;
+            const customHorario = document.getElementById("customHorario").value;
+
+            if (!nomePaciente || !anoNascimento || !tipoEEG || !customDate || !customHorario) {
+                alert("Por favor, preencha todos os campos.");
+                return;
+            }
+
+            const dateObj = new Date(customDate);
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const dayName = dayNames[dateObj.getDay()];
+            if (!fixedHours[dayName]) {
+                alert('Horários não disponíveis para sábados e domingos.');
+                return;
+            }
+
+            const formattedDate = dateObj.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            const formattedSlot = `${dayNamesPT[dayName]} ${formattedDate} às ${customHorario.replace(':00', 'h')}`;
+            const slotKey = `${customDate} ${customHorario}`;
+
+            const result = await saveBookedSlot(slotKey);
+            if (result !== 'Success') {
+                alert('Erro ao salvar o horário. Tente novamente.');
+                return;
+            }
+
+            const mensagem = `Agendamento EEG\n\nNome do Paciente: ${nomePaciente}\nAno de Nascimento: ${anoNascimento}\nEletroencefalograma: ${tipoEEG}\nDia/Horário: ${formattedSlot}`;
+            const encodedMensagem = encodeURIComponent(mensagem);
+            const linkWhatsApp = `https://wa.me/553130581685?text=${encodedMensagem}`;
+
+            window.open(linkWhatsApp, "_blank");
+
+            // Refresh the horario select to remove the booked slot
+            await populateHorarioSelect();
+        }
+
+        // Initialize
+        window.onload = function() {
+            setMinDate();
+            restrictWeekends();
+            document.getElementById('customDate').addEventListener('change', populateHorarioSelect);
+        };
+    </script>
+</body>
+</html>

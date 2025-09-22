@@ -1,0 +1,32 @@
+volumes:
+  agendamento_db: {}
+  laudo_db: {}
+  traefik: {}
+
+services:
+  agendamento:
+    build: ./installer_package/agendamento_modificado
+    volumes:
+      - agendamento_db:/var/www/html/
+    restart: unless-stopped
+
+  laudo:
+    build: ./installer_package/laudo_system
+    volumes:
+      - laudo_db:/app/src/database
+    restart: unless-stopped
+
+  traefik:
+    build:
+      context: ./compose/traefik
+      dockerfile: Dockerfile
+    depends_on:
+      - agendamento
+      - laudo
+    volumes:
+      - traefik:/etc/traefik/acme
+    ports:
+      - '0.0.0.0:80:80'
+      - '0.0.0.0:443:443'
+    
+  

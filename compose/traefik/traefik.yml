@@ -1,0 +1,62 @@
+log:
+  level: INFO
+
+entryPoints:
+  web:
+    address: ':80'
+    http:
+      redirections:
+        entryPoint:
+          to: web-secure
+  web-secure:
+    address: ':443'
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: 'examesneurologicosbh@gmail.com'
+      storage: /etc/traefik/acme/acme.json
+      httpChallenge:
+        entryPoint: web
+
+http:
+  routers:
+    web-secure-router:
+      rule: 'Host(`examesneurologicos.com.br`) || Host(`www.examesneurologicos.com.br`)'
+      entryPoints:
+        - web-secure
+      middlewares:
+        - csrf
+      service: agendamento
+      tls:
+        certResolver: letsencrypt
+    laudo-secure-router:
+      rule: 'Host(`laudo.examesneurologicos.com.br`)'
+      entryPoints:
+        - web-secure
+      middlewares:
+        - csrf
+      service: laudo
+      tls:
+        certResolver: letsencrypt
+
+  middlewares:
+    csrf:
+      headers:
+        hostsProxyHeaders: ['X-CSRFToken']
+
+  services:
+    agendamento:
+      loadBalancer:
+        servers:
+          - url: http://agendamento:80
+    laudo:
+      loadBalancer:
+        servers:
+          - url: http://laudo:80
+
+
+providers:
+  file:
+    filename: /etc/traefik/traefik.yml
+    watch: true

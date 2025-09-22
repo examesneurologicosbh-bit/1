@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agendamento ENMG</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Arial', sans-serif;
+            max-width: 320px;
+            margin: 15px auto;
+            padding: 8px;
+            background: #fff;
+            color: #222;
+            line-height: 1.4;
+        }
+        h1 {
+            font-size: 1.4em;
+            text-align: center;
+            color: #1a73e8;
+            margin: 0 0 15px;
+        }
+        label {
+            font-size: 0.85em;
+            font-weight: 600;
+            display: block;
+            margin: 4px 0;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            box-sizing: border-box;
+        }
+        input:focus, select:focus {
+            border-color: #1a73e8;
+            outline: none;
+        }
+        button {
+            width: 100%;
+            padding: 8px;
+            font-size: 0.9em;
+            font-weight: 600;
+            border: none;
+            border-radius: 3px;
+            background: #1a73e8;
+            color: #fff;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #1557b0;
+        }
+        .time-slot {
+            padding: 4px 6px;
+            margin: 2px 0;
+            font-size: 0.75em;
+            text-align: left;
+            cursor: pointer;
+            background: #f8f8f8;
+            border-radius: 3px;
+            transition: background 0.2s;
+        }
+        .time-slot:hover {
+            background: #e8e8e8;
+        }
+        .time-slot.selected {
+            background: #1a73e8;
+            color: #fff;
+        }
+        .time-list {
+            max-height: 120px;
+            overflow-y: auto;
+            margin-bottom: 8px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 4px;
+            background: #fff;
+        }
+        .error {
+            color: #d32f2f;
+            font-size: 0.85em;
+            margin-bottom: 8px;
+        }
+        @media (max-width: 320px) {
+            body { padding: 4px; }
+            h1 { font-size: 1.2em; }
+            input, select, button { padding: 6px; font-size: 0.8em; }
+            .time-slot { font-size: 0.7em; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Agendamento ENMG</h1>
+    <div id="error" class="error" style="display: none;"></div>
+    <form id="agendamentoForm">
+        <label for="nome">Nome:</label>
+        <input type="text" id="nome" name="nome" placeholder="Nome completo" required>
+        <label for="anoNasc">Ano de Nascimento:</label>
+        <input type="number" id="anoNasc" name="anoNasc" placeholder="Ex: 1980" min="1900" max="2025" required>
+        <label for="tipoENMG">Tipo de ENMG:</label>
+        <select id="tipoENMG" name="tipoENMG" required>
+            <option value="">Selecione</option>
+            <option value="Superiores - R$490,00">Superiores - R$490,00</option>
+            <option value="Inferiores - R$490,00">Inferiores - R$490,00</option>
+            <option value="Face - R$490,00">Face - R$490,00</option>
+            <option value="4 Membros - R$850,00">4 Membros - R$850,00</option>
+            <option value="OUTRO">Outro</option>
+        </select>
+        <label>Horários Disponíveis:</label>
+        <div id="timeList" class="time-list"></div>
+        <input type="hidden" id="new_slot" name="new_slot">
+        <button type="button" onclick="agendar()">Agendar</button>
+    </form>
+
+    <script>
+        // Configurações
+        const today = new Date('2025-06-03T14:26:00-03:00');
+        const weekStart = today.toISOString().slice(0, 10); // 2025-06-03
+        const weekDates = [];
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(today.getTime() + i * 24 * 60 * 60 * 1000);
+            weekDates.push(date.toISOString().slice(0, 10));
+        }
+
+        // Horários fixos
+        const fixedHours = {
+            'Monday': ['08:20', '09:00', '10:00', '11:00', '14:00', '15:00'],
+            'Tuesday': ['08:20', '09:00', '10:00', '11:00', '14:00', '15:00'],
+            'Thursday': ['09:00', '10:00', '11:00'],
+            'Saturday': ['09:00', '10:00', '11:00']
+        };
+
+        // Função para formatar data/hora
+        function formatDateTime(dateTime) {
+            const [date, time] = dateTime.split(' ');
+            const dateObj = new Date(date);
+            const dayName = dateObj.toLocaleDateString('pt-BR', { weekday: 'long' });
+            const [year, month, day] = date.split('-');
+            const [hour, minute] = time.split(':');
+            const formattedHour = minute === '00' ? `${parseInt(hour)}h` : `${parseInt(hour)}h${minute}`;
+            return `${dayName.charAt(0).toUpperCase() + dayName.slice(1)} - ${day}/${month} às ${formattedHour}`;
+        }
+
+        // Carregar horários
+        async function loadTimeSlots() {
+            const timeList = document.getElementById('timeList');
+            timeList.innerHTML = '';
+            try {
+                const response = await fetch('get_times.php');
+                const timesData = await response.json();
+                let availableTimes = timesData.availableTimes || {};
+
+                // Inicializar se vazio
+                if (!timesData.weekStart || timesData.weekStart !== weekStart) {
+                    availableTimes = {};
+                    weekDates.forEach(date => {
+                        const dayName = new Date(date).toLocaleDateString('en-US', { weekday: 'long' });
+                        availableTimes[date] = fixedHours[dayName] ? [...fixedHours[dayName]] : [];
+                    });
+                    await fetch('get_times.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ weekStart, availableTimes, bookedTimes: [] })
+                    });
+                }
+
+                // Listar slots
+                const allSlots = [];
+                weekDates.forEach(date => {
+                    const times = availableTimes[date] || [];
+                    times.forEach(time => {
+                        allSlots.push({ date, time, raw: `${date} ${time}` });
+                    });
+                });
+
+                allSlots.sort((a, b) => a.raw.localeCompare(b.raw));
+                if (allSlots.length === 0) {
+                    timeList.innerHTML = '<div>Nenhum horário disponível</div>';
+                } else {
+                    allSlots.forEach(slot => {
+                        const slotDiv = document.createElement('div');
+                        slotDiv.className = 'time-slot';
+                        slotDiv.textContent = formatDateTime(slot.raw);
+                        slotDiv.onclick = () => {
+                            document.querySelectorAll('.time-slot').forEach(s => s.classList.remove('selected'));
+                            slotDiv.classList.add('selected');
+                            document.getElementById('new_slot').value = slot.raw;
+                        };
+                        timeList.appendChild(slotDiv);
+                    });
+                }
+            } catch (error) {
+                document.getElementById('error').textContent = 'Erro ao carregar horários.';
+                document.getElementById('error').style.display = 'block';
+            }
+        }
+
+        // Agendar
+        async function agendar() {
+            const nome = document.getElementById('nome').value;
+            const anoNasc = document.getElementById('anoNasc').value;
+            const tipoENMG = document.getElementById('tipoENMG').value;
+            const newSlot = document.getElementById('new_slot').value;
+
+            if (!nome || !anoNasc || !tipoENMG || !newSlot) {
+                document.getElementById('error').textContent = 'Preencha todos os campos.';
+                document.getElementById('error').style.display = 'block';
+                return;
+            }
+
+            if (!newSlot.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)) {
+                document.getElementById('error').textContent = 'Horário inválido.';
+                document.getElementById('error').style.display = 'block';
+                return;
+            }
+
+            try {
+                const response = await fetch('get_times.php');
+                const timesData = await response.json();
+                let availableTimes = timesData.availableTimes || {};
+                let bookedTimes = timesData.bookedTimes || [];
+
+                const [date, time] = newSlot.split(' ');
+                if (availableTimes[date] && availableTimes[date].includes(time)) {
+                    availableTimes[date] = availableTimes[date].filter(t => t !== time);
+                    bookedTimes.push(newSlot);
+                    await fetch('get_times.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ weekStart: timesData.weekStart, availableTimes, bookedTimes })
+                    });
+
+                    // Set cookie
+                    const cookieData = { nome, anoNasc, tipoENMG, horario: newSlot };
+                    document.cookie = `enmg_booking=${encodeURIComponent(JSON.stringify(cookieData))}; path=/agendar; max-age=${30 * 24 * 3600}`;
+
+                    // WhatsApp
+                    const formattedHorario = formatDateTime(newSlot);
+                    const mensagem = encodeURIComponent(`*Agendamento ENMG*\n*Nome:* ${nome}\n*Ano de Nascimento:* ${anoNasc}\n*Tipo:* ${tipoENMG}\n*Data/Horário:* ${formattedHorario}`);
+                    window.open(`https://wa.me/553130581685?text=${mensagem}`, '_blank');
+                } else {
+                    document.getElementById('error').textContent = 'Horário já reservado ou inválido.';
+                    document.getElementById('error').style.display = 'block';
+                }
+            } catch (error) {
+                document.getElementById('error').textContent = 'Erro ao agendar.';
+                document.getElementById('error').style.display = 'block';
+            }
+        }
+
+        // Carregar ao iniciar
+        document.addEventListener('DOMContentLoaded', loadTimeSlots);
+    </script>
+</body>
+</html>
